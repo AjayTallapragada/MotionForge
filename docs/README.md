@@ -50,6 +50,8 @@ Canonical coordinates are Y-up and right-handed. World coordinates are converted
 The UI now accepts a GLB or GLTF character after motion extraction. `POST /api/characters` stores and validates the upload. `GET /api/characters/{character_id}` serves it to Three.js `GLTFLoader`, which discovers `THREE.Bone` nodes and renders the hierarchy inspector.
 
 The inspector marks likely canonical bones using Mixamo/common naming patterns. This is detection only: manual correction and retargeting begin in Milestone 4. For implementation notes and completed milestones, see [docs/milestone-progress.md](docs/milestone-progress.md).
+<img width="1917" height="970" alt="image" src="https://github.com/user-attachments/assets/5d6d2bad-3fb0-4c76-9e46-dff97fce7d38" />
+
 
 ### Milestone 4 — Retarget preview
 
