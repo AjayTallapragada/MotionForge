@@ -49,10 +49,25 @@ The UI now accepts a GLB or GLTF character after motion extraction. `POST /api/c
 
 The inspector marks likely canonical bones using Mixamo/common naming patterns. This is detection only: manual correction and retargeting begin in Milestone 4. For implementation notes and completed milestones, see [docs/milestone-progress.md](docs/milestone-progress.md).
 
+### Milestone 4 — Retarget preview
+
+After character loading, MotionForge detects likely Mixamo/common bones and lets the user correct the canonical-to-target mapping. The mapping can be saved at `POST /api/jobs/{job_id}/mapping`. The browser captures the target rig's rest pose and applies direction-based quaternion corrections to mapped bones while transferring conservative hips/root movement.
+
+This milestone is an animation preview. It does not yet bake a skinned animation clip or export an animated GLB.
+
+### Milestone 5 — Animated GLB export
+
+The retarget preview can export a binary GLB using Three.js `GLTFExporter`. Mapped bones receive quaternion tracks, and mapped hips receive conservative position/root tracks. The export is uploaded to FastAPI, where the GLB 2.0 header, declared size, JSON chunk, and animation count are validated before a download is offered.
+
+This does not claim independent third-party reopening in every DCC tool until a real exported file has been tested in that tool.
+
 ### Processing behavior
 
 - Supported formats: MP4, MOV, M4V, AVI, and WEBM when locally decodable.
-- The implementation is synchronous: the upload response is returned after pose processing completes.
+- Upload returns immediately with a job ID. Pose processing runs in a FastAPI background task, and the UI polls `GET /api/jobs/{job_id}/status`.
+- Processing defaults to 15 FPS and resizes frames so the longest image dimension is at most 640 pixels.
+- The initial MediaPipe model uses complexity 0 for faster CPU processing.
+- Pose processing auto-stops after 2 seconds without detected movement/person once motion has begun. When a detected person never starts moving, a 3-second initial grace applies; clips with no person at all stop after 3 seconds.
 - Pose JSON is written to `backend/output/<job-id>-pose.json`.
 - The annotated video is written to `backend/output/<job-id>-annotated.mp4`.
 - MediaPipe provides approximate, normalized image coordinates and approximate world coordinates. Depth and global 3D position are not studio-grade motion capture.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { getFrameIndexAtTime } from '../features/retargeting/playback'
 
 interface CanonicalSkeleton {
   fps: number
@@ -29,10 +30,18 @@ export default function SkeletonViewer({ url }: { url: string }) {
 
   useEffect(() => {
     if (!data || !playing || data.frames.length < 2) return
-    const interval = window.setInterval(() => {
-      setFrame((current) => (current + 1) % data.frames.length)
-    }, Math.max(16, 1000 / data.fps / speed))
-    return () => window.clearInterval(interval)
+    const startedAt = performance.now()
+    const startTime = data.frames[Math.min(frame, data.frames.length - 1)].timestamp_ms
+    const duration = Math.max(data.duration_ms - data.frames[0].timestamp_ms, 1)
+    let requestId = 0
+    const tick = (now: number) => {
+      const time = data.frames[0].timestamp_ms + ((startTime - data.frames[0].timestamp_ms + (now - startedAt) * speed) % duration)
+      const nextFrame = getFrameIndexAtTime(data.frames, time)
+      setFrame((current) => current === nextFrame ? current : nextFrame)
+      requestId = window.requestAnimationFrame(tick)
+    }
+    requestId = window.requestAnimationFrame(tick)
+    return () => window.cancelAnimationFrame(requestId)
   }, [data, playing, speed])
 
   useEffect(() => {
@@ -102,7 +111,7 @@ export default function SkeletonViewer({ url }: { url: string }) {
   if (!data) return <div className="empty-viewport"><p>Loading 3D skeleton…</p></div>
 
   const durationSeconds = data.duration_ms / 1000
-  const progress = data.frames.length > 1 ? frame / (data.frames.length - 1) : 0
+  const currentTimeSeconds = (data.frames[frame]?.timestamp_ms || 0) / 1000
 
   return (
     <div className="skeleton-stage">
@@ -112,7 +121,7 @@ export default function SkeletonViewer({ url }: { url: string }) {
         <button className="reset" onClick={() => { setPlaying(false); setFrame(0) }}>Reset</button>
         <input aria-label="Animation timeline" type="range" min="0" max={Math.max(data.frames.length - 1, 0)} value={frame}
           onChange={(event) => { setPlaying(false); setFrame(Number(event.target.value)) }} />
-        <span>{(progress * durationSeconds).toFixed(1)} / {durationSeconds.toFixed(1)} s</span>
+        <span>{currentTimeSeconds.toFixed(1)} / {durationSeconds.toFixed(1)} s</span>
         <select aria-label="Playback speed" value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
           <option value="0.5">0.5×</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option>
         </select>

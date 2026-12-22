@@ -26,12 +26,52 @@ JOINTS = {
 
 def _point(landmarks, index):
     item = next((landmark for landmark in landmarks if landmark["index"] == index), None)
-    if not item:
+    if not item or float(item.get("visibility", 1.0)) < 0.3:
         return None
     world_values = (item.get("world_x"), item.get("world_y"), item.get("world_z"))
     if all(value is not None for value in world_values):
         return (float(world_values[0]), -float(world_values[1]), -float(world_values[2]))
     return ((float(item["x"] - 0.5) * 2.0), -float(item["y"] - 0.5) * 2.0, -float(item["z"]))
+
+
+def _fill_and_smooth_joint(frames, joint_name):
+    observed = [
+        (index, frame["joints"].get(joint_name))
+        for index, frame in enumerate(frames)
+        if frame["joints"].get(joint_name) is not None
+    ]
+    if not observed:
+        return
+
+    for index, frame in enumerate(frames):
+        if frame["joints"].get(joint_name) is not None:
+            continue
+
+        before = next(((i, point) for i, point in reversed(observed) if i < index), None)
+        after = next(((i, point) for i, point in observed if i > index), None)
+        if before is None:
+            frame["joints"][joint_name] = list(after[1])
+        elif after is None:
+            frame["joints"][joint_name] = list(before[1])
+        else:
+            before_time = frames[before[0]]["timestamp_ms"]
+            after_time = frames[after[0]]["timestamp_ms"]
+            current_time = frame["timestamp_ms"]
+            ratio = (current_time - before_time) / max(after_time - before_time, 1e-6)
+            frame["joints"][joint_name] = [
+                before[1][axis] + (after[1][axis] - before[1][axis]) * ratio
+                for axis in range(3)
+            ]
+
+    original = [frame["joints"][joint_name] for frame in frames]
+    for index, frame in enumerate(frames):
+        previous = original[max(0, index - 1)]
+        current = original[index]
+        following = original[min(len(original) - 1, index + 1)]
+        frame["joints"][joint_name] = [
+            round((previous[axis] * 0.25 + current[axis] * 0.5 + following[axis] * 0.25), 6)
+            for axis in range(3)
+        ]
 
 
 def _mid(a, b):
@@ -78,16 +118,22 @@ def convert_pose_json(pose_path: Path):
             "right_foot": _point(lm, 28),
         }
 
-        visible_positions = {name: position for name, position in positions.items() if position is not None}
         frames.append({
             "frame_index": source_frame["frame_index"],
             "timestamp_ms": source_frame["timestamp_ms"],
             "root_translation": list(hips) if hips else [0.0, 0.0, 0.0],
             "joints": {
-                name: [round(float(value), 6) for value in position]
-                for name, position in visible_positions.items()
+                name: [round(float(value), 6) for value in position] if position else None
+                for name, position in positions.items()
             },
         })
+
+    for joint_name in JOINTS:
+        _fill_and_smooth_joint(frames, joint_name)
+    for frame in frames:
+        hips = frame["joints"].get("hips")
+        if hips is not None:
+            frame["root_translation"] = hips[:]
 
     return {
         "schema_version": SKELETON_VERSION,
