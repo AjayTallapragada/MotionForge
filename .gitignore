@@ -1,0 +1,8 @@
+backend/.venv/
+backend/input/characters/
+backend/input/*.*
+backend/output/*
+frontend/node_modules/
+frontend/dist/
+__pycache__/
+*.py[cod]
