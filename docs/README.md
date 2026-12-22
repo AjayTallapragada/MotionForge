@@ -5,6 +5,8 @@ MotionForge is an incremental implementation of a browser-based video-to-3D-char
 ## Milestone 1 — Pose extraction
 
 The current implementation accepts a short video, runs MediaPipe Pose, writes a frame-by-frame JSON result, and creates an annotated MP4 preview.
+<img width="1917" height="965" alt="image" src="https://github.com/user-attachments/assets/a5520f3c-2fb8-4050-a6c8-0b121128b63f" />
+
 
 ### Requirements
 
